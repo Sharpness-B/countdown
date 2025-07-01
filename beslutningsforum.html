@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Wheel of Fortune</title>
+  <style>
+    body {
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100vh;
+      background: white;
+      font-family: sans-serif;
+    }
+
+    .wheel-container {
+      position: relative;
+      width: 600px;
+      height: 750px;
+    }
+
+    canvas {
+      position: absolute;
+      top: 0;
+      left: 0;
+    }
+
+    button {
+      margin-top: 30px;
+      padding: 10px 20px;
+      font-size: 16px;
+      background: white;
+      border: 2px solid black;
+      cursor: pointer;
+    }
+
+    /* Dynamic scaling for mobile */
+    @media (max-width: 600px) {
+    .wheel-container {
+        width: 100vw;
+        height: calc(100vw * 750 / 600); /* Maintain 600:750 ratio */
+    }
+
+    canvas {
+        width: 100%;
+        height: 100%;
+    }
+    }
+
+  </style>
+</head>
+<body>
+  <div class="wheel-container">
+    <canvas id="wheel" width="600" height="750"></canvas>
+  </div>
+  <button onclick="spinWheel()">SPINN</button>
+
+  <script>
+    const canvas = document.getElementById('wheel');
+    const ctx = canvas.getContext('2d');
+    const radius = 250;
+    const centerX = canvas.width / 2;
+    const centerY = 300; // Adjusted wheel center up to make room for stand
+
+    const categories = [
+      { label: 'Erik',   size: 110, color: '#1e73be', textColor: 'white' },
+      { label: 'Thomas', size: 110, color: '#f4a300', textColor: 'white' },
+      { label: 'Bendik', size: 110, color: '#6faa3e', textColor: 'white' },
+      { label: 'Erlend', size: 30,  color: '#5fc0b8', textColor: 'white' },
+    ];
+
+    const bulbColors = ['red', 'orange', 'yellow', 'green', 'blue', 'indigo', 'violet'];
+    let currentAngle = 0;
+
+    function drawWheel(angleOffset = 0) {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      let startAngle = angleOffset;
+
+      for (const category of categories) {
+        const endAngle = startAngle + (category.size * Math.PI / 180);
+
+        ctx.beginPath();
+        ctx.moveTo(centerX, centerY);
+        ctx.arc(centerX, centerY, radius, startAngle, endAngle);
+        ctx.closePath();
+        ctx.fillStyle = category.color;
+        ctx.fill();
+        ctx.strokeStyle = 'black';
+        ctx.stroke();
+
+        const midAngle = (startAngle + endAngle) / 2;
+        const textRadius = radius - 25;
+        const x = centerX + textRadius * Math.cos(midAngle);
+        const y = centerY + textRadius * Math.sin(midAngle);
+
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(midAngle + Math.PI / 2);
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = category.textColor;
+        ctx.font = 'bold 16px sans-serif';
+        ctx.fillText(category.label, 0, 0);
+        ctx.restore();
+
+        startAngle = endAngle;
+      }
+
+      drawBulbs();
+      drawStand();
+      drawPointer()
+    }
+
+    function drawBulbs() {
+      const bulbRadius = radius + 8;
+      for (let i = 0; i < 36; i++) {
+        const angle = (i / 36) * 2 * Math.PI;
+        const x = centerX + bulbRadius * Math.cos(angle);
+        const y = centerY + bulbRadius * Math.sin(angle);
+        const color = bulbColors[i % bulbColors.length];
+
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(angle + Math.PI / 2);
+
+        ctx.beginPath();
+        ctx.rect(-3, 5, 6, 4);
+        ctx.fillStyle = '#333';
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.moveTo(-6, 5);
+        ctx.lineTo(-3, -10);
+        ctx.lineTo(3, -10);
+        ctx.lineTo(6, 5);
+        ctx.closePath();
+
+        ctx.fillStyle = color;
+        ctx.shadowColor = color;
+        ctx.shadowBlur = 15;
+        ctx.fill();
+        ctx.shadowBlur = 0;
+
+        ctx.strokeStyle = 'black';
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    function drawStand() {
+      const standTop = centerY + radius - 5;
+      const standWidth = 100;
+      const standHeight = 140;
+      const baseWidth = 200;
+      const baseHeight = 30;
+
+      ctx.fillStyle = 'black';
+      ctx.fillRect(centerX - standWidth / 2, standTop, standWidth, standHeight);
+      ctx.fillRect(centerX - baseWidth / 2, standTop + standHeight, baseWidth, baseHeight);
+    }
+
+    function drawPointer() {
+        const pointerHeight = 40;
+        const pointerWidth = 40;
+
+        ctx.save();
+        ctx.translate(centerX, centerY - radius - pointerHeight + 50);
+
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(pointerWidth / 2, -pointerHeight);
+        ctx.lineTo(-pointerWidth / 2, -pointerHeight);
+        ctx.closePath();
+
+        ctx.fillStyle = 'red';
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.4)';
+        ctx.shadowBlur = 4;
+        ctx.fill();
+        ctx.strokeStyle = 'black';
+        ctx.stroke();
+        ctx.restore();
+    }
+
+
+    function spinWheel() {
+      const spinDegrees = 360 * 4 + Math.random() * 360;
+      const spinRadians = spinDegrees * Math.PI / 180;
+      const duration = 4000;
+      const start = performance.now();
+
+      function animate(timestamp) {
+        const elapsed = timestamp - start;
+        const progress = Math.min(elapsed / duration, 1);
+        const eased = 1 - Math.pow(1 - progress, 3);
+        const angle = spinRadians * eased;
+
+        drawWheel(currentAngle + angle);
+
+        if (progress < 1) {
+          requestAnimationFrame(animate);
+        } else {
+          currentAngle += angle;
+        }
+      }
+
+      requestAnimationFrame(animate);
+    }
+
+    drawWheel();
+  </script>
+</body>
+</html>
